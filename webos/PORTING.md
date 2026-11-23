@@ -85,6 +85,37 @@ theme), cannot open the credential store, and stops where winit finds no
 Wayland or X11 display. The next step is the SDL host in place of
 `eframe::run_native` (M4) and a credential store that works there.
 
+## Spotifast on the TV (M4 started)
+
+Spotifast's own interface runs on the CX: `src/webos/host.rs` is the TV's
+`open_window` for `fastframe_shell::Shell`, in place of
+`eframe::run_native`. It opens one full-screen SDL2 window with a GLES 2
+context, runs the app's `background_frame` and `frame_ui` in one egui pass
+as eframe does, and keeps the logic ticking without drawing while the TV
+shows something else. The mini player and skin windows are embedded.
+Measured: about 44 MB resident, idle CPU near zero.
+
+- **Sign-in:** Spotify's login page does not work in webOS 5's browser (it
+  reloads on submit), and its redirect goes to 127.0.0.1, the device running
+  the browser. `./webos/deploy.sh signin` hands each sign-in link to this
+  computer's browser and forwards ports 8989 and 8898 to the TV. Without it,
+  links open in the TV's browser through `luna-send-pub`.
+- **Credentials:** files only the app's sandboxed user can read
+  (`state/spotifast/credential-storage`, mode 0600), not encrypted: the TV has
+  no credential service or per-user key. Verified to survive a restart.
+- **Data:** webOS sets `HOME` to the app's folder, writable by its user and
+  kept across reboots; `run.sh` keeps settings, state and cache in
+  `$HOME/.spotifast`. A reinstall replaces the folder, `deploy.sh quick` keeps
+  it.
+- **Launch:** the launcher passes JSON launch parameters as the first
+  argument; `run.sh` drops it.
+- **Audio:** librespot plays locally. `run.sh` sets `PULSE_SERVER` to the TV's
+  `/var/run/pulse/native`, since webOS points `XDG_RUNTIME_DIR` at a
+  root-owned `/tmp/xdg`.
+- **Text input:** LG's on-screen keyboard reaches SDL 2.0.10 as U+0008 for
+  every character, so typing in Spotifast's fields does not work yet; control
+  characters are dropped so nothing invisible is inserted.
+
 ## Milestones
 
 **M1: host spike (`host-spike/`, done; needs building)**

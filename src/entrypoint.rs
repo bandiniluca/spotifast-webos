@@ -1,3 +1,11 @@
+// On a webOS TV the window is SDL's (src/webos/host.rs), so the eframe
+// window code below (its options, the eframe shell, the mini player's
+// window) is not built into anything there.
+#![cfg_attr(
+    target_vendor = "webos",
+    allow(dead_code, reason = "the eframe window is not used on webOS")
+)]
+
 use spotifast::{app, backend, paths, settings, single_instance, util};
 
 use clap::{CommandFactory, FromArgMatches, Parser};
@@ -639,6 +647,16 @@ pub(crate) fn run() -> eframe::Result<()> {
     // sleeps until the waker wakes it.
     #[cfg(target_os = "macos")]
     let shell = shell.idle(fastframe_tray::idle);
+    // A webOS TV has no display winit can open: its one window is SDL's,
+    // full screen, for the whole session (src/webos/host.rs).
+    #[cfg(target_vendor = "webos")]
+    {
+        let _ = window_file;
+        shell
+            .run(spotifast::webos::host::open_window)
+            .map_err(|error| eframe::Error::AppCreation(error.into()))
+    }
+    #[cfg(not(target_vendor = "webos"))]
     shell.run(|lease| {
         #[cfg(windows)]
         let creator_waker = waker.clone();

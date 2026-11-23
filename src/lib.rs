@@ -66,7 +66,7 @@ pub mod updates;
 pub mod util;
 pub mod vis;
 #[cfg(target_vendor = "webos")]
-mod webos;
+pub mod webos;
 pub mod winamp;
 pub mod window;
 pub mod zeroconf;

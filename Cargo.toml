@@ -260,6 +260,15 @@ zbus = { version = "5", default-features = false, features = ["tokio"] }
 # compiles this version.
 x11rb = { version = "0.13", default-features = false }
 
+[target.'cfg(target_vendor = "webos")'.dependencies]
+# The window, GL context and remote input on LG's webOS TVs
+# (src/webos/host.rs), where winit finds no display: SDL2 is what LG's own
+# webOS video driver and input handling come through, and the TV ships it.
+# 0.37 keeps the enum Keycode API.
+sdl2 = { version = "0.37", default-features = false }
+# egui drawn through GLES 2 on that context. eframe already builds both.
+egui_glow = { version = "0.36.2", default-features = false }
+
 [build-dependencies]
 # Compile the small macOS and Windows Soloist audio adapters.
 cc = { version = "1", optional = true }

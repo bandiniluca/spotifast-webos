@@ -1,38 +1,32 @@
 #!/usr/bin/env bash
-# Build and package the webOS host spike (milestone 1) as an IPK.
+# Build and package an IPK for webOS TVs.
 #
-#   WEBOS_SDK=/opt/arm-webos-linux-gnueabi_sdk-buildroot ./webos/build.sh
+#   WEBOS_SDK=/opt/arm-webos-linux-gnueabi_sdk-buildroot FASTFRAME=/fastframe ./webos/build.sh
+#   WEBOS_SDK=... TARGET=spike ./webos/build.sh     # the M1 host spike instead
 #
 # Needs: the webosbrew native toolchain (buildroot-nc4), a nightly Rust with
-# rust-src (for -Zbuild-std on the custom softfp+NEON target), and ares-cli
-# or webosbrew's `ares-package` for the IPK.
+# rust-src (for -Zbuild-std on the custom softfp+NEON target), ares-cli for
+# `ares-package`, and for Spotifast a fastframe checkout with the webOS
+# changes (FASTFRAME, see PORTING.md).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 : "${WEBOS_SDK:?point WEBOS_SDK at the extracted arm-webos-linux-gnueabi_sdk-buildroot}"
-CRATE="${CRATE:-$HERE/host-spike}"
-TARGET_JSON="$HERE/targets/armv7-webos-linux-gnueabi.json"
-TARGET=armv7-webos-linux-gnueabi
-SYSROOT="$WEBOS_SDK/arm-webos-linux-gnueabi/sysroot"
+TRIPLE=armv7-webos-linux-gnueabi
 
-export PATH="$WEBOS_SDK/bin:$PATH"
-export CC_armv7_webos_linux_gnueabi=arm-webos-linux-gnueabi-gcc
-export CXX_armv7_webos_linux_gnueabi=arm-webos-linux-gnueabi-g++
-export AR_armv7_webos_linux_gnueabi=arm-webos-linux-gnueabi-ar
-# The toolchain already defaults to -mfloat-abi=softfp -mfpu=neon; be explicit
-# so C dependencies match the Rust side.
-export CFLAGS_armv7_webos_linux_gnueabi="-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=softfp -O2"
-export CXXFLAGS_armv7_webos_linux_gnueabi="$CFLAGS_armv7_webos_linux_gnueabi"
-export PKG_CONFIG_SYSROOT_DIR="$SYSROOT"
-export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig"
-export PKG_CONFIG_ALLOW_CROSS=1
-export RUSTFLAGS="${RUSTFLAGS:-} -L $SYSROOT/usr/lib"
+case "${TARGET:-spotifast}" in
+  spotifast)
+    : "${FASTFRAME:?point FASTFRAME at a fastframe checkout with the webOS changes}"
+    (cd "$HERE/.." && "$HERE/cargo.sh" build --release --no-default-features --bin spotifast)
+    BIN="$HERE/../target/webos/$TRIPLE/release/spotifast"
+    ;;
+  spike)
+    (cd "$HERE/host-spike" && FASTFRAME= "$HERE/cargo.sh" build --release)
+    BIN="$HERE/host-spike/target/webos/$TRIPLE/release/spotifast-webos-host-spike"
+    ;;
+  *) echo "TARGET is spotifast or spike" >&2; exit 1 ;;
+esac
 
-(cd "$CRATE" && cargo +nightly build --release \
-  -Zjson-target-spec -Zbuild-std=std,panic_abort \
-  --target "$TARGET_JSON")
-
-BIN="$(find "$CRATE/target/$TARGET/release" -maxdepth 1 -type f -executable -name 'spotifast*' | head -1)"
 OUT="$HERE/out/pkg"
 rm -rf "$OUT" && mkdir -p "$OUT/lib"
 cp "$HERE/package/appinfo.json" "$HERE/package/run.sh" "$OUT/"

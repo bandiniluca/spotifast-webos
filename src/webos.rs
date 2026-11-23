@@ -3,7 +3,10 @@
 //! Only built for the webOS target (`target_vendor = "webos"`, see
 //! `webos/PORTING.md`).
 
-/// glibc functions newer than the webOS SDK's glibc 2.12. The SDK's old
+pub mod host;
+
+/// Library functions newer than the TVs have: glibc's beyond the webOS
+/// SDK's glibc 2.12, and SDL's beyond webOS 5's SDL 2.0.10. The SDK's old
 /// sysroot is deliberate: a binary linked against it loads on every webOS
 /// release, while one linked against a newer glibc refuses to start on
 /// older TVs. Rust's std, ring and fastframe-audio call these directly, so
@@ -51,4 +54,11 @@ mod glibc_compat {
         let tid = unsafe { libc::syscall(libc::SYS_gettid) };
         libc::pid_t::try_from(tid).unwrap_or(-1)
     }
+
+    /// SDL 2.0.12's `SDL_Metal_DestroyView`. The sdl2 crate's `MetalView`
+    /// drop glue links it unconditionally, but webOS 5's LG SDL is 2.0.10,
+    /// and Metal views exist only on Apple platforms, so it is never
+    /// called. Without it the loader refuses to start Spotifast on a CX.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn SDL_Metal_DestroyView(_view: *mut c_void) {}
 }
