@@ -166,6 +166,7 @@ impl Error {
     }
 }
 
+#[cfg(not(target_vendor = "webos"))]
 fn native_error(operation: &str, error: keyring_core::Error) -> Error {
     log::warn!(
         "credential store {operation} failed: {}",
@@ -181,6 +182,7 @@ fn native_error(operation: &str, error: keyring_core::Error) -> Error {
 /// error code. Some provider errors contain the secret or arbitrary platform
 /// data, so their own Debug/Display text is never used, except the Windows
 /// store's fixed "Windows ERROR_NAME" or "Windows error code N" (#815).
+#[cfg(not(target_vendor = "webos"))]
 fn describe_native_error(error: &keyring_core::Error) -> String {
     use keyring_core::Error as E;
     let (kind, platform) = match error {
@@ -206,6 +208,7 @@ fn describe_native_error(error: &keyring_core::Error) -> String {
     }
 }
 
+#[cfg(not(target_vendor = "webos"))]
 fn windows_error_code(text: &str) -> bool {
     if let Some(name) = text.strip_prefix("Windows ERROR_") {
         !name.is_empty()
@@ -265,11 +268,13 @@ trait ProtectedStore: Send {
     fn delete(&mut self, key: &str) -> Result<(), Error>;
 }
 
+#[cfg(not(target_vendor = "webos"))]
 #[derive(Default)]
 struct NativeStore {
     store: Option<Arc<keyring_core::api::CredentialStore>>,
 }
 
+#[cfg(not(target_vendor = "webos"))]
 impl NativeStore {
     fn entry(&mut self, key: &str) -> Result<keyring_core::Entry, Error> {
         self.entry_with(key, None)
@@ -297,6 +302,7 @@ impl NativeStore {
     }
 }
 
+#[cfg(not(target_vendor = "webos"))]
 impl ProtectedStore for NativeStore {
     fn read(&mut self, key: &str) -> Result<Option<Vec<u8>>, Error> {
         match self.entry(key)?.get_secret() {
@@ -406,20 +412,20 @@ impl<P: ProtectedStore, C: ProtectedStore> ProtectedStore for WithSealedCopy<P, 
 
 /// Encrypts a secret so only the current user can decrypt it. `context` is
 /// bound to the result: a sealed grant opens only under its own key.
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, target_vendor = "webos"))]
 trait Sealer: Send {
     fn seal(&self, secret: &[u8], context: &[u8]) -> Result<Vec<u8>, Error>;
     fn open(&self, sealed: &[u8], context: &[u8]) -> Result<Vec<u8>, Error>;
 }
 
 /// Sealed grants, one file per key, replaced whole on every write.
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, target_vendor = "webos"))]
 struct SealedFiles<S> {
     dir: PathBuf,
     sealer: S,
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, target_vendor = "webos"))]
 impl<S> SealedFiles<S> {
     const MAGIC: &'static [u8] = b"spotifast-sealed-grant-1\n";
 
@@ -433,7 +439,7 @@ impl<S> SealedFiles<S> {
     }
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, target_vendor = "webos"))]
 impl<S: Sealer> ProtectedStore for SealedFiles<S> {
     fn read(&mut self, key: &str) -> Result<Option<Vec<u8>>, Error> {
         let bytes = match std::fs::read(self.path(key)) {
@@ -453,6 +459,35 @@ impl<S: Sealer> ProtectedStore for SealedFiles<S> {
 
     fn delete(&mut self, key: &str) -> Result<(), Error> {
         remove_file(&self.path(key))
+    }
+}
+
+/// The store on a webOS TV, which has no credential service and no per-user
+/// key to seal with. Nothing is encrypted: the protection is the file's,
+/// readable only by its owner (`write_private`, mode 0600), and on a TV that
+/// owner is the app's own sandboxed user, so other apps cannot read it. Root
+/// can, as root can read any Linux keyring. The key is bound to the file, so
+/// a grant moved into another slot's file is refused.
+#[cfg(any(target_vendor = "webos", test))]
+struct OwnerOnly;
+
+#[cfg(any(target_vendor = "webos", test))]
+impl Sealer for OwnerOnly {
+    fn seal(&self, secret: &[u8], context: &[u8]) -> Result<Vec<u8>, Error> {
+        let length = u32::try_from(context.len()).map_err(|_| Error::Invalid)?;
+        let mut bytes = length.to_le_bytes().to_vec();
+        bytes.extend_from_slice(context);
+        bytes.extend_from_slice(secret);
+        Ok(bytes)
+    }
+
+    fn open(&self, sealed: &[u8], context: &[u8]) -> Result<Vec<u8>, Error> {
+        let (length, rest) = sealed.split_first_chunk::<4>().ok_or(Error::Invalid)?;
+        let length = usize::try_from(u32::from_le_bytes(*length)).map_err(|_| Error::Invalid)?;
+        if rest.len() < length || rest[..length] != *context {
+            return Err(Error::Invalid);
+        }
+        Ok(rest[length..].to_vec())
     }
 }
 
@@ -624,7 +659,14 @@ impl Store {
                 sealer: Dpapi,
             },
         });
-        #[cfg(not(windows))]
+        // A TV has no credential service: files only its sandboxed user
+        // reads, in the folder Windows keeps its sealed copies in.
+        #[cfg(target_vendor = "webos")]
+        let backend = Box::new(SealedFiles {
+            dir: dirs.state.join("credential-storage"),
+            sealer: OwnerOnly,
+        });
+        #[cfg(all(not(windows), not(target_vendor = "webos")))]
         let backend = Box::new(NativeStore::default());
         Self::with_backend(dirs, backend)
     }
@@ -1680,6 +1722,66 @@ mod tests {
         files.delete(&key).unwrap();
         files.delete(&key).unwrap();
         assert_eq!(files.read(&key), Ok(None));
+    }
+
+    /// The webOS store: private files bound to their key, and every grant
+    /// back after a restart.
+    #[tokio::test]
+    async fn owner_only_files_keep_grants_for_their_own_key_and_owner() {
+        let f = Fixture::new();
+        let mut files = SealedFiles {
+            dir: f.dirs.state.join("credential-storage"),
+            sealer: OwnerOnly,
+        };
+        let key = f.store.lease(Slot::Playback).key();
+        assert_eq!(files.read(&key), Ok(None));
+        files.write(&key, b"dummy-tv-grant").unwrap();
+        assert_eq!(
+            files.read(&key).unwrap().as_deref(),
+            Some(b"dummy-tv-grant".as_slice())
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(files.path(&key))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o077, 0, "readable beyond its owner: {mode:o}");
+        }
+        // Moved into another slot's file, it does not open there.
+        let other = f.store.lease(Slot::Personal).key();
+        std::fs::copy(files.path(&key), files.path(&other)).unwrap();
+        assert_eq!(files.read(&other), Err(Error::Invalid));
+        // Cut short, it is refused rather than read as a shorter grant.
+        let whole = std::fs::read(files.path(&key)).unwrap();
+        std::fs::write(
+            files.path(&key),
+            &whole[..SealedFiles::<OwnerOnly>::MAGIC.len() + 3],
+        )
+        .unwrap();
+        assert_eq!(files.read(&key), Err(Error::Invalid));
+        files.delete(&key).unwrap();
+        assert_eq!(files.read(&key), Ok(None));
+
+        let store = Store::with_backend(f.dirs.clone(), Box::new(files));
+        let grants = [web("dummy-personal-client"), playback()];
+        for (slot, grant) in [Slot::Personal, Slot::Playback]
+            .into_iter()
+            .zip(grants.iter())
+        {
+            store.lease(slot).save(grant.clone()).await.unwrap();
+        }
+        let restarted = Store::with_backend(
+            f.dirs.clone(),
+            Box::new(SealedFiles {
+                dir: f.dirs.state.join("credential-storage"),
+                sealer: OwnerOnly,
+            }),
+        );
+        for (slot, grant) in [Slot::Personal, Slot::Playback].into_iter().zip(grants) {
+            assert!(restarted.lease(slot).load().await.unwrap().grant == Some(grant));
+        }
     }
 
     /// Credential Manager refuses every write on some machines (#748).
