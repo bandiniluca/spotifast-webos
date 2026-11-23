@@ -242,10 +242,13 @@ windows-native-keyring-store = { version = "1.1", default-features = false }
 # ends the Soloist child with Spotifast however it exits (src/soloist/owned.rs).
 windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(all(target_os = "linux", not(target_vendor = "webos")))'.dependencies]
 # Routes only the owned Soloist player through EQ and visualizers. Already
 # compiled by cpal; the bridge uses native streams, without external commands.
+# Not on webOS (the `desktop_linux` cfg in build.rs): the TVs have no PipeWire.
 pipewire = "0.10.1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
 # Reuses the zbus/Tokio stack already used for desktop integration.
 zbus-secret-service-keyring-store = { version = "1.0.1", features = ["rt-tokio-crypto-rust"] }
 # The session bus, for the desktop's light or dark preference

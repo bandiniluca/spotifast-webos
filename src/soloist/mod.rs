@@ -3,7 +3,7 @@
 mod audio;
 pub mod install;
 mod owned;
-#[cfg(target_os = "linux")]
+#[cfg(desktop_linux)]
 mod priority;
 mod protocol;
 mod volume;
@@ -515,7 +515,7 @@ async fn process(player: Player<'_>, mut stopped: watch::Receiver<bool>) -> Resu
     let _ = tokio::task::spawn_blocking(move || reclaim(&builds, &account)).await;
     let bridge = audio::Bridge::open(audio_config.clone(), output_volume.clone()).await;
     let mut command = tokio::process::Command::new(build.path(root));
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     if let Some(bridge) = &bridge {
         command.args(["--pipewire-device", &bridge.name]);
         let props = std::env::var("PIPEWIRE_PROPS").unwrap_or_default();
@@ -543,7 +543,7 @@ async fn process(player: Player<'_>, mut stopped: watch::Receiver<bool>) -> Resu
     #[cfg(windows)]
     command.creation_flags(0x08000000);
     // What makes realtime for its audio threads safe to ask for.
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     priority::bound_realtime(&mut command);
     // Soloist currently requires the key in argv. Never log this command or
     // the child's output: it stays in the private data directory, without the
@@ -633,7 +633,7 @@ async fn process(player: Player<'_>, mut stopped: watch::Receiver<bool>) -> Resu
                 _ = audio_tick.tick(), if bridge.is_some() => {
                     let bridge = bridge.as_ref().expect("audio bridge");
                     if bridge.failed() {
-                        if !cfg!(target_os = "linux") { bail!(Failure::AudioLost); }
+                        if !cfg!(desktop_linux) { bail!(Failure::AudioLost); }
                         match repairs.next(Instant::now()) {
                             audio::Repair::Wait => {}
                             audio::Repair::Rebuild => {
@@ -813,7 +813,7 @@ async fn process(player: Player<'_>, mut stopped: watch::Receiver<bool>) -> Resu
 /// Says so if the realtime limit may be what ended Soloist: one of its audio
 /// threads ran 200 ms without sleeping, and the kernel stopped it.
 fn note_limit(exit: &std::process::ExitStatus) {
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     if let Some(signal) = priority::killed_by_limit(exit) {
         log::warn!(
             "Soloist was killed with {signal}. If nothing else stopped it, a realtime audio \
@@ -822,7 +822,7 @@ fn note_limit(exit: &std::process::ExitStatus) {
             priority::RT_TIME_LIMIT_US / 1000
         );
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(desktop_linux))]
     let _ = exit;
 }
 

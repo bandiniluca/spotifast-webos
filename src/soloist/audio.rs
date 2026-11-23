@@ -113,7 +113,7 @@ impl OutputVolume {
         *lead = Some((percent, Instant::now() + LEAD_HOLD));
     }
     /// Takes Soloist's level, unless it is behind what was set here.
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     fn report(&self, percent: u8, now: Instant) {
         let percent = percent.min(100);
         let mut lead = self.0.lead.lock().unwrap_or_else(|p| p.into_inner());
@@ -138,12 +138,12 @@ struct State {
     delay_ms: AtomicU32,
     #[cfg(all(feature = "soloist-native-audio", target_os = "macos"))]
     output_volume: OutputVolume,
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     route_volume: OutputVolume,
 }
 
 #[cfg(any(
-    target_os = "linux",
+    desktop_linux,
     all(
         feature = "soloist-native-audio",
         any(target_os = "macos", target_os = "windows")
@@ -162,7 +162,7 @@ impl State {
             delay_ms: AtomicU32::new(0),
             #[cfg(all(feature = "soloist-native-audio", target_os = "macos"))]
             output_volume: OutputVolume::default(),
-            #[cfg(target_os = "linux")]
+            #[cfg(desktop_linux)]
             route_volume: OutputVolume::default(),
         }
     }
@@ -186,14 +186,14 @@ impl State {
 mod native;
 
 pub struct Bridge {
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     pub name: String,
     state: Arc<State>,
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     config: crate::player::EngineConfig,
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     output: Option<String>,
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     worker: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 impl Drop for Bridge {
@@ -219,7 +219,7 @@ impl Bridge {
             native::open(config, output_volume)
         }
         #[cfg(not(any(
-            target_os = "linux",
+            desktop_linux,
             all(
                 feature = "soloist-native-audio",
                 any(target_os = "macos", target_os = "windows")
@@ -229,13 +229,13 @@ impl Bridge {
             let _ = config;
             None
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(desktop_linux)]
         {
             Self::open_on(config, None, output_volume).await
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     async fn open_on(
         config: crate::player::EngineConfig,
         output: Option<String>,
@@ -270,7 +270,7 @@ impl Bridge {
         Some(bridge)
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     async fn start(&self) -> bool {
         let state = self.state.clone();
         let name = self.name.clone();
@@ -304,7 +304,7 @@ impl Bridge {
 
     /// Builds the failed route again. The same name lets the running Soloist,
     /// which was told it once at launch, find its output again.
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     pub async fn rebuild(&self) -> bool {
         let worker = self.worker.lock().ok().and_then(|mut slot| slot.take());
         if let Some(worker) = worker {
@@ -316,7 +316,7 @@ impl Bridge {
     }
 
     /// Other platforms' capture has nothing to build again.
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(desktop_linux))]
     pub async fn rebuild(&self) -> bool {
         false
     }
@@ -353,7 +353,7 @@ impl Bridge {
             self.state
                 .volume
                 .store(volume.min(100) as u8, Ordering::Relaxed);
-            #[cfg(target_os = "linux")]
+            #[cfg(desktop_linux)]
             self.state
                 .route_volume
                 .report(volume.min(100) as u8, Instant::now());
@@ -381,7 +381,7 @@ impl Bridge {
 /// sink goes (linking/find-defined-target.lua), and Soloist then has nothing
 /// left to link to a rebuilt route. `node.linger` makes WirePlumber wait for
 /// the sink's name to come back instead.
-#[cfg(target_os = "linux")]
+#[cfg(desktop_linux)]
 pub fn child_props(existing: &str) -> String {
     let existing = existing.trim();
     let existing = existing
@@ -396,7 +396,7 @@ pub fn child_props(existing: &str) -> String {
 #[cfg(all(
     test,
     any(
-        target_os = "linux",
+        desktop_linux,
         all(
             feature = "soloist-native-audio",
             any(target_os = "macos", target_os = "windows")
@@ -408,7 +408,7 @@ mod tests {
 
     /// A slider is heard at once, and Soloist's report of an older level, on
     /// its way back from before it was told, doesn't move it.
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     #[test]
     fn a_level_set_here_outlasts_stale_reports_until_soloist_agrees() {
         let volume = OutputVolume::default();
@@ -431,7 +431,7 @@ mod tests {
     }
 
     /// If Soloist never agrees, it stays the authority on its own volume.
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     #[test]
     fn a_level_set_here_gives_way_when_soloist_never_agrees() {
         let volume = OutputVolume::default();
@@ -443,7 +443,7 @@ mod tests {
 
     /// The route is rebuilt under Soloist's running stream, which must wait
     /// for it rather than be destroyed or fall back to a speaker.
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop_linux)]
     #[test]
     fn soloist_s_stream_waits_for_a_rebuilt_route_and_keeps_the_user_s_props() {
         let props = child_props(" { node.latency = 1024/48000 } ");
@@ -504,7 +504,7 @@ mod tests {
 
     #[test]
     fn only_a_confirmed_healthy_mac_output_allows_full_source_volume() {
-        #[cfg(target_os = "linux")]
+        #[cfg(desktop_linux)]
         let config = {
             let dirs = crate::paths::AppDirs {
                 config: std::path::PathBuf::new(),
@@ -520,14 +520,14 @@ mod tests {
             )
         };
         let bridge = Bridge {
-            #[cfg(target_os = "linux")]
+            #[cfg(desktop_linux)]
             name: "test".into(),
             state: Arc::new(State::new()),
-            #[cfg(target_os = "linux")]
+            #[cfg(desktop_linux)]
             config,
-            #[cfg(target_os = "linux")]
+            #[cfg(desktop_linux)]
             output: None,
-            #[cfg(target_os = "linux")]
+            #[cfg(desktop_linux)]
             worker: Mutex::new(None),
         };
         assert!(!bridge.owns_output_volume());
@@ -541,7 +541,7 @@ mod tests {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(desktop_linux)]
 mod pipewire {
     use super::*;
     use ::pipewire as pw;

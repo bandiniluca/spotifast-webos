@@ -55,6 +55,36 @@ and to be fast on 32-bit TV SoCs.
   20 to 30 ms worst; 270 to 430 ms stalls while system overlays (microphone,
   input bar) open. Idle draws nothing.
 
+## Building Spotifast for the TV (M2)
+
+```
+WEBOS_SDK=/opt/arm-webos-linux-gnueabi_sdk-buildroot FASTFRAME=/fastframe \
+  ./webos/cargo.sh build --release --no-default-features --bin spotifast
+```
+
+`FASTFRAME` is a local fastframe checkout (branch `webos`) with two changes
+that are not upstream yet; `cargo.sh` patches every fastframe crate to it
+through `--config` and a lockfile under `target/webos`, so `Cargo.toml` and
+`Cargo.lock` keep their policy-clean sources:
+
+- fastframe-audio builds cpal with only the PulseAudio host on webOS. The TV
+  runs PulseAudio (`/var/run/pulse/native`, open to every user) and has no
+  PipeWire; the SDK has no libpipewire to build against.
+- fastframe-audio's `RLIMIT_RTTIME` code assumed a 64-bit `rlim_t`; it is
+  `u32` on 32-bit ARM (also Raspberry Pi OS).
+
+In Spotifast: `build.rs` sets `desktop_linux` for Linux other than webOS,
+and only the Soloist PipeWire bridge and its thread-priority helper use it,
+so on webOS Soloist takes the no-bridge path macOS and Windows builds take
+without native audio. `pipewire` is a desktop-Linux-only dependency.
+`src/webos.rs` carries `getauxval` and `gettid` for the glibc 2.12 sysroot.
+
+The release binary is 40 MB and needs only glibc 2.12 and `libasound`. On
+the CX it starts, finds no D-Bus session (no tray, media controls or desktop
+theme), cannot open the credential store, and stops where winit finds no
+Wayland or X11 display. The next step is the SDL host in place of
+`eframe::run_native` (M4) and a credential store that works there.
+
 ## Milestones
 
 **M1: host spike (`host-spike/`, done; needs building)**

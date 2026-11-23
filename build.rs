@@ -1,5 +1,21 @@
 //! Compiles translations, embeds Windows resources and links GLEW for libprojectM.
 
+/// Sets `desktop_linux` for Linux other than webOS. LG's TVs are
+/// `target_os = "linux"` too (`target_vendor = "webos"`, see webos/), but
+/// have none of the desktop's PipeWire, so code that needs it says
+/// `desktop_linux` rather than `target_os = "linux"`.
+fn desktop_linux() {
+    println!("cargo::rustc-check-cfg=cfg(desktop_linux)");
+    // webOS is a custom target (webos/targets), so rustc does not list its
+    // vendor among the known values.
+    println!("cargo::rustc-check-cfg=cfg(target_vendor, values(\"webos\"))");
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let vendor = std::env::var("CARGO_CFG_TARGET_VENDOR").unwrap_or_default();
+    if os == "linux" && vendor != "webos" {
+        println!("cargo::rustc-cfg=desktop_linux");
+    }
+}
+
 /// Known names for vcpkg's static GLEW library, in preferred order.
 /// Names differ across vcpkg versions and triplets, so use the installed one.
 #[cfg(windows)]
@@ -43,6 +59,7 @@ fn glew_library(lib: &std::path::Path) -> Option<&'static str> {
 }
 
 fn main() {
+    desktop_linux();
     #[cfg(feature = "soloist-native-audio")]
     native_soloist_audio();
     fastframe_i18n::build::compile_catalogs("assets/i18n");
