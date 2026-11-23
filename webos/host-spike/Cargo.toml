@@ -1,0 +1,37 @@
+[package]
+name = "spotifast-webos-host-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Milestone 1 of the webOS port: SDL2 window + GLES2 + egui_glow + Magic Remote input on the TV"
+
+# Standalone on purpose: it proves the host layer on the TV before any of
+# Spotifast's 180k lines are touched. Same egui revision as Spotifast, so the
+# host code moves into src/webos/ unchanged once it works.
+[workspace]
+
+[dependencies]
+egui = "0.36.2"
+egui_glow = { version = "0.36.2", default-features = false }
+glow = "0.17"
+# Links the SDL2 shipped in the IPK (webosbrew SDL2 backport) or the TV's
+# own libSDL2; both carry LG's webOS video driver. 0.37 keeps the enum
+# Keycode API; 0.38 changes it.
+sdl2 = { version = "0.37", default-features = false }
+log = "0.4"
+env_logger = { version = "0.11", default-features = false }
+
+[patch.crates-io]
+ecolor = { git = "https://github.com/crmne/egui", rev = "96c9740d53bb388f4dd7d8303d404a8148836909" }
+egui = { git = "https://github.com/crmne/egui", rev = "96c9740d53bb388f4dd7d8303d404a8148836909" }
+egui_glow = { git = "https://github.com/crmne/egui", rev = "96c9740d53bb388f4dd7d8303d404a8148836909" }
+emath = { git = "https://github.com/crmne/egui", rev = "96c9740d53bb388f4dd7d8303d404a8148836909" }
+epaint = { git = "https://github.com/crmne/egui", rev = "96c9740d53bb388f4dd7d8303d404a8148836909" }
+epaint_default_fonts = { git = "https://github.com/crmne/egui", rev = "96c9740d53bb388f4dd7d8303d404a8148836909" }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = 3
+strip = true
+panic = "abort"

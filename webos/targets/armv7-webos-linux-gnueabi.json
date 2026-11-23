@@ -1,0 +1,37 @@
+{
+  "arch": "arm",
+  "abi": "eabi",
+  "crt-objects-fallback": "false",
+  "data-layout": "e-m:e-p:32:32-Fi8-i64:64-v128:64:128-a:0:32-n32-S64",
+  "env": "gnu",
+  "features": "+v7,+thumb2,+vfp4,+neon,+d32",
+  "llvm-floatabi": "soft",
+  "llvm-target": "armv7-unknown-linux-gnueabi",
+  "max-atomic-width": 64,
+  "metadata": {
+    "description": "webOS TV userland: ARMv7-A, glibc, softfp (soft-float calling convention, hardware VFPv4/NEON)",
+    "host_tools": false,
+    "std": true,
+    "tier": null
+  },
+  "os": "linux",
+  "target-family": [
+    "unix"
+  ],
+  "target-mcount": "\u0001__gnu_mcount_nc",
+  "target-pointer-width": 32,
+  "dynamic-linking": true,
+  "has-rpath": true,
+  "has-thread-local": true,
+  "position-independent-executables": true,
+  "relro-level": "full",
+  "supported-split-debuginfo": [
+    "packed",
+    "unpacked",
+    "off"
+  ],
+  "linker-flavor": "gnu-cc",
+  "linker": "arm-webos-linux-gnueabi-gcc",
+  "panic-strategy": "unwind",
+  "vendor": "webos"
+}

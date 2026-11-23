@@ -1,0 +1,15 @@
+{
+  "id": "rocks.spotifast.tv",
+  "version": "0.1.0",
+  "vendor": "Spotifast",
+  "type": "native",
+  "main": "run.sh",
+  "title": "Spotifast",
+  "icon": "icon.png",
+  "largeIcon": "icon_large.png",
+  "bgColor": "#0c0c0c",
+  "iconColor": "#0c0c0c",
+  "supportTouchMode": "none",
+  "requiredPermissions": ["time.query", "activity.operation"],
+  "disableBackHistoryAPI": true
+}
