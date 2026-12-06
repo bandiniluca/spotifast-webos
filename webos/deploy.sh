@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Deploy Spotifast to the TV over SSH (rooted, Homebrew Channel).
 #
-#   ./webos/deploy.sh install   # copy + install the IPK, launch, follow the log
-#   ./webos/deploy.sh quick     # swap only the binary (no reinstall), relaunch, follow the log
-#   ./webos/deploy.sh up        # install + launch, no log follow (scripts, agents)
-#   ./webos/deploy.sh signin    # sign in through this computer's browser
-#   ./webos/deploy.sh launch | close | log | remove
+#   TV=<tv-ip> ./webos/deploy.sh install   # copy + install the IPK, launch, follow the log
+#   TV=<tv-ip> ./webos/deploy.sh quick     # swap only the binary (no reinstall), relaunch, follow the log
+#   TV=<tv-ip> ./webos/deploy.sh up        # install + launch, no log follow (scripts, agents)
+#   TV=<tv-ip> ./webos/deploy.sh signin    # sign in through this computer's browser
+#   TV=<tv-ip> ./webos/deploy.sh launch | close | log | remove
 #
-# TV=other.ip ./webos/deploy.sh ...  to target another set.
+# Set TV to the TV's address, for example TV=192.168.1.50 ./webos/deploy.sh install
 set -euo pipefail
 
-TV="${TV:-192.168.20.230}"
+TV="${TV:?set TV to the TV's IP address, for example TV=192.168.1.50}"
 APP_ID=rocks.spotifast.tv
 APPDIR=/media/developer/apps/usr/palm/applications/$APP_ID
 LOG=$APPDIR/.spotifast/spotifast.log
