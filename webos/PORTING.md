@@ -67,7 +67,7 @@ that are not upstream yet; `cargo.sh` patches every fastframe crate to it
 through `--config` and a lockfile under `target/webos`, so `Cargo.toml` and
 `Cargo.lock` keep their policy-clean sources. `webos/build.sh` needs no
 `FASTFRAME`: without one it clones the `webos` branch of
-[bandiniluca/fastframe](https://github.com/bandiniluca/fastframe) at a
+[bandiniluca/fastframe-webos](https://github.com/bandiniluca/fastframe-webos) at a
 pinned commit into `webos/out/fastframe`. The changes are:
 
 - fastframe-audio builds cpal with only the PulseAudio host on webOS. The TV

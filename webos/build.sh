@@ -14,7 +14,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 : "${WEBOS_SDK:?point WEBOS_SDK at the extracted arm-webos-linux-gnueabi_sdk-buildroot}"
 TRIPLE=armv7-webos-linux-gnueabi
-FASTFRAME_REPO=https://github.com/bandiniluca/fastframe
+FASTFRAME_REPO=https://github.com/bandiniluca/fastframe-webos
 FASTFRAME_REV=dddfe35
 
 case "${TARGET:-spotifast}" in
