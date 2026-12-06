@@ -1,3 +1,10 @@
+> [!NOTE]
+> **This is an unofficial port of [Spotifast](https://github.com/crmne/spotifast)
+> to LG webOS TVs.** It is not made or endorsed by Spotifast's author; please
+> report TV problems here, not upstream. The TV build lives in
+> [`webos/`](webos/), and [`webos/PORTING.md`](webos/PORTING.md) explains how
+> to build and install it. Everything else below is the upstream README.
+
 <p align="center">
   <img src="docs/assets/images/logo.svg" alt="Spotifast logo" width="88" height="88">
 </p>
