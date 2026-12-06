@@ -10,7 +10,7 @@
 # Set TV to the TV's address, for example TV=192.168.1.50 ./webos/deploy.sh install
 set -euo pipefail
 
-TV="${TV:?set TV to the TV's IP address, for example TV=192.168.1.50}"
+TV="${TV:?set TV to the IP address of the TV, for example TV=192.168.1.50}"
 APP_ID=rocks.spotifast.tv
 APPDIR=/media/developer/apps/usr/palm/applications/$APP_ID
 LOG=$APPDIR/.spotifast/spotifast.log
